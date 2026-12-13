@@ -1,3 +1,5 @@
+import { useEffect, useMemo, useState } from "react";
+import { supabase, isSupabaseConfigured } from "./lib/supabase.js";
 import { Activity, AlertTriangle, Boxes, ClipboardList, LayoutDashboard, Plus, Search, ShoppingCart, Truck, X, LogOut } from "lucide-react";
 
 
