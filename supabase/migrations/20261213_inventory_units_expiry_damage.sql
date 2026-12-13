@@ -21,6 +21,7 @@ create index if not exists stock_adjustments_store_created_idx
   on public.stock_adjustments(store_id, created_at desc);
 
 alter table public.stock_adjustments enable row level security;
+grant select on public.stock_adjustments to authenticated;
 drop policy if exists "store members read stock adjustments" on public.stock_adjustments;
 create policy "store members read stock adjustments" on public.stock_adjustments
   for select to authenticated using (store_id = public.current_store_id());
