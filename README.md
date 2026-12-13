@@ -2,41 +2,56 @@
 
 A pharmacy and medical-store management dashboard built with React, Vite and Supabase.
 
-## Current demo features
-- Medicine inventory with batch, supplier, quantity, reorder level, expiry date and unit price.
-- Add medicine records.
-- Low-stock alerts and expiry monitoring.
-- Basic dispensing and transaction records.
-- Overview dashboard, supplier summary and basic reports.
+## Current features
+- Supabase authentication for staff sign-in and account creation.
+- Store-scoped medicine, batch and supplier records.
+- Low-stock and expiry monitoring based on database batches.
+- Batch-aware dispensing through a database function that updates stock and records a sale in one transaction.
+- Overview dashboard, dispensing history and basic reports.
 
-## Supabase foundation
-The repository now includes:
-- Supabase JavaScript client configuration in `src/lib/supabase.js`.
-- A staff sign-in and account-creation screen.
-- Example environment variables in `.env.example`.
-- Initial database tables and row-level security policies in `supabase/schema.sql`.
+## Supabase setup
 
-### Configure Supabase
-1. Create a project at https://supabase.com/.
-2. The app accepts `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the Vite-prefixed equivalents). Vite is configured to expose these frontend-safe variables.
-3. Create a local `.env.local` file in the project root using `.env.example` as a template, then add your own Project URL and publishable key. Do not commit `.env.local`; it is ignored by Git.
-4. In Supabase, open SQL Editor and run the complete `supabase/schema.sql` file.
-5. Start the app with the commands below.
-6. Create the store owner's account through the sign-up screen. In the SQL Editor, create the store and assign its returned UUID and the owner's Auth user UUID to the owner's row in `public.profiles`, following the commented example at the end of `supabase/schema.sql`.
-
-Do not put a Supabase service-role key in the frontend or commit your real `.env` file. The anon/public key is intended for browser use when row-level security is correctly configured.
+1. Create a Supabase project at https://supabase.com/.
+2. In Project Settings → API, copy the Project URL and publishable key.
+3. In the project root, create a local `.env.local` file using `.env.example` as a template:
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+   ```
+   Vite is configured to expose these frontend-safe variables. Never use a service-role or secret key in the browser.
+4. In Supabase, open SQL Editor and run the complete current `supabase/schema.sql` file from this repository. The script creates the tables, row-level security policies and atomic dispensing function. It is safe to rerun for the policies and function definitions.
+5. Start the app using `npm install` and `npm run dev`.
+6. Use the app's **Create account** option to register the store owner. If email confirmation is enabled, confirm the email and then sign in.
+7. In Supabase → Authentication → Users, find the owner's account and copy its User UID.
+8. In Supabase → SQL Editor, run the following statement to create the store and attach the owner profile. Replace the email with the exact email used to register:
+   ```sql
+   with new_store as (
+     insert into public.stores (name, currency)
+     values ('CHONDE MEDICAL STORE', 'MWK')
+     returning id
+   )
+   update public.profiles
+   set store_id = new_store.id, role = 'owner'
+   from new_store
+   where id = (
+     select id from auth.users
+     where email = 'YOUR_OWNER_EMAIL'
+     limit 1
+   )
+   returning id as owner_user_id, store_id, role;
+   ```
+   Confirm the query returns one row with role `owner`. If it returns no rows, check that the owner has registered and that the email matches. Do not create duplicate stores by repeatedly running this statement.
+9. Sign in to CHONDE MEDICAL STORE. The app should load the assigned store's data. Add a medicine and batch to verify that it is saved in Supabase.
 
 ## Run locally
+
 ```bash
 npm install
 npm run dev
 ```
 
-## Important status and limitations
-Supabase authentication and the database schema are scaffolded, but the current inventory, dispensing and reporting screens still use browser local storage. The database has not yet been connected to those workflows. Staff account creation does not automatically grant store membership; the store owner must assign each profile to the correct store. Do not use this demo for real patient records or live dispensing until database workflows, role permissions, audit trails, validated prescription handling, controlled-medicine controls, backups, testing and local regulatory review are completed.
+## Important safety and operational limitations
 
-## Next development milestones
-1. Connect medicine, batch, supplier and sales screens to Supabase.
-2. Implement batch-aware receiving and FEFO dispensing with stock transactions.
-3. Add staff roles and permissions, audit logs and reporting exports.
-4. Add validation, automated tests, backup and deployment configuration.
+This is an early-stage store-management application, not a validated pharmacy dispensing system. The current implementation provides store-scoped database access and basic batch dispensing, but it does not yet provide complete role-based permissions, immutable audit trails, prescription validation, controlled-medicine workflows, returns, stock receiving, backups, automated tests or a regulatory compliance review. Do not use it as the sole system for real patient records or live clinical dispensing until those controls have been implemented, independently tested and approved for the applicable local requirements. Verify all stock and transaction records before operational use.
+
+The Supabase publishable key is intended for browser use only when Row Level Security is enabled and correctly configured. Never commit `.env.local`, database passwords, service-role keys or secret keys.
