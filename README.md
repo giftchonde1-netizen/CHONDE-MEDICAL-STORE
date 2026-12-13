@@ -55,3 +55,20 @@ npm run dev
 This is an early-stage store-management application, not a validated pharmacy dispensing system. The current implementation provides store-scoped database access and basic batch dispensing, but it does not yet provide complete role-based permissions, immutable audit trails, prescription validation, controlled-medicine workflows, returns, stock receiving, backups, automated tests or a regulatory compliance review. Do not use it as the sole system for real patient records or live clinical dispensing until those controls have been implemented, independently tested and approved for the applicable local requirements. Verify all stock and transaction records before operational use.
 
 The Supabase publishable key is intended for browser use only when Row Level Security is enabled and correctly configured. Never commit `.env.local`, database passwords, service-role keys or secret keys.
+
+
+## Inventory units, expiry and damaged stock
+
+The inventory stores quantities in the smallest sellable unit (for example, tablets or capsules) and displays the equivalent full packs plus loose single units. When adding a batch, enter the pack name, single-unit name, number of singles in one pack, full packs received, and any extra loose singles. Reorder level is also expressed in single units.
+
+The **Expiry & Damage** page lists expired batches and records damaged or expired stock write-offs. A write-off reduces the available batch quantity and records the reason, quantity, date, and notes. Expired stock cannot be dispensed.
+
+### Apply this update to an existing Supabase project
+
+After updating the application code, run the migration below once in Supabase SQL Editor:
+
+```text
+supabase/migrations/20261213_inventory_units_expiry_damage.sql
+```
+
+Do not run the same migration repeatedly unless you have checked its effects. Existing batch quantities are treated as single units; existing medicines default to one unit per pack so their current quantities are preserved.
