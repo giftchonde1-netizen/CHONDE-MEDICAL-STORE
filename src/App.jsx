@@ -1,3 +1,5 @@
+import { Activity, AlertTriangle, Boxes, ClipboardList, LayoutDashboard, Plus, Search, ShoppingCart, Truck, X, LogOut } from "lucide-react";
+
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -49,7 +51,6 @@ export default function App() {
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase, isSupabaseConfigured } from "./lib/supabase.js";
-import { Activity, AlertTriangle, Boxes, ClipboardList, LayoutDashboard, Plus, Search, ShoppingCart, Truck, X, LogOut } from "lucide-react";
 
 const initialMedicines = [
   { id: 1, name: "Paracetamol 500mg", category: "Analgesic", batch: "PCM2408", quantity: 240, reorder: 50, expiry: "2027-08-30", price: 150, supplier: "MedSupply Ltd" },
