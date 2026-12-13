@@ -1,6 +1,6 @@
--- CHONDE MEDICAL STORE: initial Supabase schema
--- Run this in Supabase SQL Editor after creating a project.
--- Each staff profile belongs to one store. Do not expose the service-role key in the browser.
+-- CHONDE MEDICAL STORE: Supabase database setup
+-- Run the complete script in Supabase SQL Editor.
+-- Uses store-level Row Level Security. Never expose a service-role key in the browser.
 
 create extension if not exists pgcrypto;
 
@@ -19,20 +19,19 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
-
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 begin
   insert into public.profiles (id, full_name)
   values (new.id, coalesce(new.raw_user_meta_data->>'full_name', ''))
   on conflict (id) do nothing;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
@@ -121,30 +120,91 @@ alter table public.batches enable row level security;
 alter table public.sales enable row level security;
 alter table public.sale_items enable row level security;
 
+drop policy if exists "profiles can read own profile" on public.profiles;
 create policy "profiles can read own profile" on public.profiles
   for select to authenticated using (id = auth.uid());
+
+drop policy if exists "store members can read their store" on public.stores;
 create policy "store members can read their store" on public.stores
   for select to authenticated using (id = public.current_store_id());
+
+drop policy if exists "store members manage suppliers" on public.suppliers;
 create policy "store members manage suppliers" on public.suppliers
   for all to authenticated using (store_id = public.current_store_id())
   with check (store_id = public.current_store_id());
+
+drop policy if exists "store members manage medicines" on public.medicines;
 create policy "store members manage medicines" on public.medicines
   for all to authenticated using (store_id = public.current_store_id())
   with check (store_id = public.current_store_id());
+
+drop policy if exists "store members manage batches" on public.batches;
 create policy "store members manage batches" on public.batches
   for all to authenticated using (store_id = public.current_store_id())
   with check (store_id = public.current_store_id());
+
+drop policy if exists "store members manage sales" on public.sales;
 create policy "store members manage sales" on public.sales
   for all to authenticated using (store_id = public.current_store_id())
   with check (store_id = public.current_store_id());
+
+drop policy if exists "store members manage sale items" on public.sale_items;
 create policy "store members manage sale items" on public.sale_items
   for all to authenticated using (store_id = public.current_store_id())
   with check (store_id = public.current_store_id());
 
--- First-time setup after the owner signs up:
--- 1) Insert the store and copy its returned UUID.
--- 2) Set that UUID and the owner's auth user UUID in the profiles row.
--- Example (replace the values):
--- insert into public.stores (name) values ('CHONDE MEDICAL STORE') returning id;
--- update public.profiles set store_id = 'STORE-UUID', role = 'owner'
--- where id = 'OWNER-AUTH-USER-UUID';
+-- Atomic dispensing: decrement the selected batch and record its sale in one transaction.
+create or replace function public.dispense_batch(p_batch_id uuid, p_quantity integer default 1)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_store_id uuid;
+  v_medicine_id uuid;
+  v_sale_id uuid;
+  v_price numeric(12,2);
+  v_batch_quantity integer;
+  v_expiry date;
+begin
+  v_store_id := public.current_store_id();
+  if auth.uid() is null or v_store_id is null then
+    raise exception 'Your account is not assigned to a store.';
+  end if;
+  if p_quantity is null or p_quantity < 1 then
+    raise exception 'Quantity must be at least one.';
+  end if;
+
+  select b.medicine_id, b.quantity, b.expiry_date, m.unit_price
+    into v_medicine_id, v_batch_quantity, v_expiry, v_price
+  from public.batches b
+  join public.medicines m on m.id = b.medicine_id and m.store_id = b.store_id
+  where b.id = p_batch_id and b.store_id = v_store_id
+  for update of b;
+
+  if not found then raise exception 'Batch not found in your store.'; end if;
+  if v_expiry < current_date then raise exception 'This batch has expired and cannot be dispensed.'; end if;
+  if v_batch_quantity < p_quantity then raise exception 'Insufficient stock in this batch.'; end if;
+
+  update public.batches
+    set quantity = quantity - p_quantity
+  where id = p_batch_id and store_id = v_store_id;
+
+  insert into public.sales (store_id, recorded_by, total_amount)
+  values (v_store_id, auth.uid(), v_price * p_quantity)
+  returning id into v_sale_id;
+
+  insert into public.sale_items (store_id, sale_id, medicine_id, batch_id, quantity, unit_price)
+  values (v_store_id, v_sale_id, v_medicine_id, p_batch_id, p_quantity, v_price);
+
+  return v_sale_id;
+end;
+$$;
+
+revoke all on function public.dispense_batch(uuid, integer) from public;
+grant execute on function public.dispense_batch(uuid, integer) to authenticated;
+grant execute on function public.current_store_id() to authenticated;
+
+-- First-time owner setup is completed manually in SQL Editor after the owner signs up.
+-- See README.md for the two-step store/profile assignment instructions.
