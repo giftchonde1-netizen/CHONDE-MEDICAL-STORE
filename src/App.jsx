@@ -73,7 +73,7 @@ export default function App() {
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="brand"><div className="brand-mark">+</div><div><strong>Pharmacy Desk</strong><span>Management system</span></div></div>
+      <div className="brand"><div className="brand-mark">+</div><div><strong>CHONDE MEDICAL STORE</strong><span>Management system</span></div></div>
       <div className="nav-label">WORKSPACE</div>
       <nav>{nav.map(({ label, icon: Icon }) => <button key={label} className={page === label ? "nav-item active" : "nav-item"} onClick={() => setPage(label)}><Icon size={18}/>{label}</button>)}</nav>
       <div className="sidebar-foot"><div className="status-dot"/> Demo workspace <span>v0.1</span></div>
@@ -127,7 +127,7 @@ export default function App() {
         ].map(([key,label,type])=><label key={key}>{label}<input required type={type} min={type==="number" ? "0" : undefined} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>)}
         <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="primary-button">Save medicine</button></div>
       </form></div></div>}
-      <footer className="footer">Pharmacy Desk <span>·</span> Demo version — sample data is stored in this browser.</footer>
+      <footer className="footer">CHONDE MEDICAL STORE <span>·</span> Demo version — sample data is stored in this browser.</footer>
     </main>
   </div>;
 }
