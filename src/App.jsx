@@ -1,5 +1,55 @@
-import { useMemo, useState } from "react";
-import { Activity, AlertTriangle, Boxes, ClipboardList, LayoutDashboard, Plus, Search, ShoppingCart, Truck, X } from "lucide-react";
+
+export default function App() {
+  const [session, setSession] = useState(null);
+  const [checking, setChecking] = useState(true);
+  const [mode, setMode] = useState("signin");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) { setChecking(false); return; }
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setChecking(false);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setChecking(false);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  const submitAuth = async (event) => {
+    event.preventDefault();
+    setBusy(true); setError(""); setMessage("");
+    try {
+      if (mode === "signup") {
+        const { error: authError } = await supabase.auth.signUp({
+          email, password, options: { data: { full_name: fullName } }
+        });
+        if (authError) throw authError;
+        setMessage("Account created. If email confirmation is enabled, check your inbox. The store owner must assign your account to the store before you can use store data.");
+      } else {
+        const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
+        if (authError) throw authError;
+      }
+    } catch (err) { setError(err.message || "Unable to complete sign-in."); }
+    finally { setBusy(false); }
+  };
+
+  if (!isSupabaseConfigured) return <div className="auth-page"><div className="auth-card"><div className="brand-mark auth-mark">+</div><h1>CHONDE MEDICAL STORE</h1><p>Database connection is not configured yet.</p><ol><li>Create a Supabase project.</li><li>Copy its Project URL and anon/public key into a local <code>.env</code> file using <code>.env.example</code>.</li><li>Run <code>supabase/schema.sql</code> in the Supabase SQL Editor.</li><li>Restart the development server.</li></ol><p className="auth-help">Never put a Supabase service-role key in this website.</p></div></div>;
+  if (checking) return <div className="auth-page"><div className="auth-card">Loading secure sign-in…</div></div>;
+  if (!session) return <div className="auth-page"><form className="auth-card" onSubmit={submitAuth}><div className="brand-mark auth-mark">+</div><h1>CHONDE MEDICAL STORE</h1><p>Sign in to your store workspace.</p>{mode === "signup" && <label>Full name<input required value={fullName} onChange={e=>setFullName(e.target.value)} autoComplete="name"/></label>}<label>Email address<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email"/></label><label>Password<input required type="password" minLength={8} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode === "signin" ? "current-password" : "new-password"}/></label>{error && <div className="auth-error">{error}</div>}{message && <div className="auth-message">{message}</div>}<button className="primary-button auth-submit" disabled={busy}>{busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}</button><button type="button" className="auth-switch" onClick={()=>{setMode(mode==="signin"?"signup":"signin");setError("");setMessage("");}}>{mode==="signin" ? "Need an account? Create one" : "Already registered? Sign in"}</button><small>Access is restricted to registered store staff.</small></form></div>;
+  return <StoreApp onSignOut={() => supabase.auth.signOut()} />;
+}
+
+import { useEffect, useMemo, useState } from "react";
+import { supabase, isSupabaseConfigured } from "./lib/supabase.js";
+import { Activity, AlertTriangle, Boxes, ClipboardList, LayoutDashboard, Plus, Search, ShoppingCart, Truck, X, LogOut } from "lucide-react";
 
 const initialMedicines = [
   { id: 1, name: "Paracetamol 500mg", category: "Analgesic", batch: "PCM2408", quantity: 240, reorder: 50, expiry: "2027-08-30", price: 150, supplier: "MedSupply Ltd" },
@@ -13,7 +63,7 @@ const money = (value) => new Intl.NumberFormat("en-MW", { style: "currency", cur
 const today = new Date();
 const daysUntil = (date) => Math.ceil((new Date(date + "T00:00:00") - new Date(today.toDateString())) / 86400000);
 
-export default function App() {
+function StoreApp({ onSignOut }) {
   const [medicines, setMedicines] = useState(() => {
     try { return JSON.parse(localStorage.getItem("pharmacy-medicines")) || initialMedicines; }
     catch { return initialMedicines; }
@@ -80,7 +130,7 @@ export default function App() {
     </aside>
 
     <main className="main-area">
-      <header className="topbar"><div><span className="eyebrow">PHARMACY OPERATIONS</span><h1>{page}</h1></div><div className="top-actions"><span className="today">{today.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</span><div className="avatar">PC</div></div></header>
+      <header className="topbar"><div><span className="eyebrow">PHARMACY OPERATIONS</span><h1>{page}</h1></div><div className="top-actions"><span className="today">{today.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</span><button className="signout-button" onClick={onSignOut}><LogOut size={15}/> Sign out</button></div></header>
       {notice && <div className="notice"><Activity size={16}/>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15}/></button></div>}
 
       {page === "Overview" && <>
