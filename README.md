@@ -18,8 +18,8 @@ The repository now includes:
 
 ### Configure Supabase
 1. Create a project at https://supabase.com/.
-2. In the project settings, copy the Project URL and anon/public key.
-3. Create a local `.env` file based on `.env.example` and fill in those two values.
+2. The app accepts `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the Vite-prefixed equivalents). Vite is configured to expose these frontend-safe variables.
+3. Create a local `.env.local` file in the project root using `.env.example` as a template, then add your own Project URL and publishable key. Do not commit `.env.local`; it is ignored by Git.
 4. In Supabase, open SQL Editor and run the complete `supabase/schema.sql` file.
 5. Start the app with the commands below.
 6. Create the store owner's account through the sign-up screen. In the SQL Editor, create the store and assign its returned UUID and the owner's Auth user UUID to the owner's row in `public.profiles`, following the commented example at the end of `supabase/schema.sql`.
